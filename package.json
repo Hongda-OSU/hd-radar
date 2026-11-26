@@ -1,0 +1,20 @@
+{
+  "name": "hd-radar",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.9.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "radar": "node src/cli/index.ts",
+    "check": "tsc -p tsconfig.json && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3"
+  }
+}

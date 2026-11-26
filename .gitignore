@@ -1,0 +1,12 @@
+node_modules
+*.log
+.DS_Store
+
+# Built page, local only
+dist
+
+# Separate private repo hd-radar-data
+data
+
+# Local run state: seen URLs, lock, Notion context snapshot, raw fetches
+state
