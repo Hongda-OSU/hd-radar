@@ -1,0 +1,13 @@
+{
+  "sources": {
+    "hackernews": { "enabled": true },
+    "showhn": { "enabled": true },
+    "googlenews": { "enabled": true },
+    "huggingface": { "enabled": true },
+    "producthunt": { "enabled": true }
+  },
+  "news_topics": ["BUSINESS", "TECHNOLOGY", "WORLD"],
+  "limits": { "show": 8, "questions": 5 },
+  "notion_project_page_id": "3e260d3c-f9f3-8069-ac35-d2d825c9e4c1",
+  "notify": true
+}
