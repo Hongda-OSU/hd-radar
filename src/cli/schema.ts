@@ -93,11 +93,12 @@ export type ContextT = z.infer<typeof Context>
 // ---- What `claude -p` returns. The program adds ids, url, source and
 // project_name, so the AI never writes a URL or an unknown project. ----
 
-const aiRelated = (projectIds: [string, ...string[]]) =>
-  z.strictObject({ project_id: z.enum(projectIds), reason: nonEmpty })
+// The AI names a project by its label; opaque Notion ids were easy to mix up.
+const aiRelated = (labels: [string, ...string[]]) =>
+  z.strictObject({ project_name: z.enum(labels), reason: nonEmpty })
 
-export function aiCardsSchema(projectIds: string[]) {
-  const withProjects = projectIds.length > 0
+export function aiCardsSchema(projectLabels: string[]) {
+  const withProjects = projectLabels.length > 0
   return z.strictObject({
     cards: z.array(
       z.strictObject({
@@ -112,7 +113,7 @@ export function aiCardsSchema(projectIds: string[]) {
         ...(withProjects
           ? {
               related: aiRelated(
-                projectIds as [string, ...string[]],
+                projectLabels as [string, ...string[]],
               ).optional(),
             }
           : {}),
@@ -123,7 +124,7 @@ export function aiCardsSchema(projectIds: string[]) {
 }
 
 export function aiQuestionsSchema(
-  projectIds: string[],
+  projectLabels: string[],
   cardIds: [string, ...string[]],
   max: number,
 ) {
@@ -134,10 +135,10 @@ export function aiQuestionsSchema(
           question: nonEmpty,
           why_now: nonEmpty,
           card_ids: z.array(z.enum(cardIds)).min(1),
-          ...(projectIds.length > 0
+          ...(projectLabels.length > 0
             ? {
                 related: aiRelated(
-                  projectIds as [string, ...string[]],
+                  projectLabels as [string, ...string[]],
                 ).optional(),
               }
             : {}),

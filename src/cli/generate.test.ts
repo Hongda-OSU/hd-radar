@@ -166,7 +166,7 @@ test('the AI cannot supply a URL', async () => {
   await assert.rejects(run(1, ask), AllBatchesFailed)
 })
 
-test('unknown project ids are rejected', async () => {
+test('unknown project names are rejected', async () => {
   const ask = fakeAsk((req) =>
     isQuestions(req)
       ? undefined
@@ -174,7 +174,7 @@ test('unknown project ids are rejected', async () => {
           cards: [
             card(1, {
               section: 'proj',
-              related: { project_id: 'nope', reason: 'r' },
+              related: { project_name: 'Nope', reason: 'r' },
             }),
           ],
         },
@@ -188,7 +188,12 @@ test('a related tech or news card moves to proj and gets the project name', asyn
       ? undefined
       : {
           cards: [
-            card(1, { related: { project_id: 'p1', reason: '对上了风险' } }),
+            card(1, {
+              related: {
+                project_name: 'HD EGM Workflow',
+                reason: '对上了风险',
+              },
+            }),
           ],
         },
   )
@@ -288,4 +293,38 @@ test('batches mix sources, and the same date always gives the same order', () =>
     a.slice(0, 30).map((i) => i.n),
     list.slice(0, 30).map((i) => i.n),
   )
+})
+
+test('the AI picks projects by name and never sees their ids', async () => {
+  const ask = fakeAsk()
+  await run(1, ask)
+  assert.match(ask.calls[0].prompt, /"name": "HD EGM Workflow"/)
+  assert.doesNotMatch(ask.calls[0].prompt, /"id": "p1"/)
+})
+
+test('projects sharing a name get distinct labels that map back to their ids', async () => {
+  const twin: ContextT = {
+    ...context,
+    projects: [
+      { ...context.projects[0], id: 'aaaaaaaa-1', name: 'Wise Man' },
+      { ...context.projects[0], id: 'bbbbbbbb-2', name: 'Wise Man' },
+    ],
+  }
+  const ask = fakeAsk((req) =>
+    isQuestions(req)
+      ? undefined
+      : {
+          cards: [
+            card(1, {
+              related: { project_name: 'Wise Man (bbbbbbbb)', reason: 'r' },
+            }),
+          ],
+        },
+  )
+  const [c] = (await run(1, ask, twin)).cards
+  assert.deepEqual(c.related, {
+    project_id: 'bbbbbbbb-2',
+    project_name: 'Wise Man',
+    reason: 'r',
+  })
 })

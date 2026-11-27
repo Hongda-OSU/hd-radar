@@ -57,9 +57,33 @@ const fill = (tpl: string, vars: Record<string, string>) =>
 /** Keeps scraped text from closing or faking our delimiter tags. */
 const defang = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›')
 
+/**
+ * What the AI calls each project: its name, made unique with an id prefix
+ * only if two projects share a name. The AI never sees or writes ids.
+ */
+export function projectLabels(projects: ProjectT[]): Map<string, ProjectT> {
+  const count = new Map<string, number>()
+  for (const p of projects) count.set(p.name, (count.get(p.name) ?? 0) + 1)
+  return new Map(
+    projects.map((p) => [
+      count.get(p.name)! > 1 ? `${p.name} (${p.id.slice(0, 8)})` : p.name,
+      p,
+    ]),
+  )
+}
+
 const projectsBlock = (projects: ProjectT[]) =>
   projects.length
-    ? JSON.stringify(projects, null, 1)
+    ? JSON.stringify(
+        [...projectLabels(projects)].map(
+          ([name, { id: _, name: __, ...rest }]) => ({
+            name,
+            ...rest,
+          }),
+        ),
+        null,
+        1,
+      )
     : '（没有项目上下文，不要填 related，也不要用 proj）'
 
 export function buildBatchPrompt(
@@ -112,7 +136,15 @@ function buildQuestionsPrompt(
 
 // ---------- validation ----------
 
-type AiRelated = { project_id: string; reason: string } | undefined
+type AiRelated = { project_name: string; reason: string } | undefined
+
+/** Turns the AI's project label into the stored `related` with the real id. */
+function resolveRelated(rel: AiRelated, labels: Map<string, ProjectT>) {
+  const p = rel && labels.get(rel.project_name)
+  return p
+    ? { project_id: p.id, project_name: p.name, reason: rel.reason }
+    : undefined
+}
 
 type BatchCheck = { ok: true; cards: CardT[] } | { ok: false; reason: string }
 
@@ -125,7 +157,8 @@ export function checkBatch(
   batch: NumberedItem[],
   projects: ProjectT[],
 ): BatchCheck {
-  const parsed = aiCardsSchema(projects.map((p) => p.id)).safeParse(output)
+  const labels = projectLabels(projects)
+  const parsed = aiCardsSchema([...labels.keys()]).safeParse(output)
   if (!parsed.success)
     return {
       ok: false,
@@ -145,7 +178,6 @@ export function checkBatch(
     }
   }
 
-  const names = new Map(projects.map((p) => [p.id, p.name]))
   const cards: CardT[] = []
   for (const c of parsed.data.cards) {
     const item = byN.get(c.n)!
@@ -161,9 +193,7 @@ export function checkBatch(
       title: c.title,
       url: item.url,
       one_liner: c.one_liner,
-      ...(rel
-        ? { related: { ...rel, project_name: names.get(rel.project_id) } }
-        : {}),
+      ...(rel ? { related: resolveRelated(rel, labels) } : {}),
       threads: c.threads,
     })
     if (!card.success)
@@ -182,17 +212,15 @@ export function checkQuestions(
   projects: ProjectT[],
   max: number,
 ) {
-  const parsed = aiQuestionsSchema(
-    projects.map((p) => p.id),
-    cardIds,
-    max,
-  ).safeParse(output)
+  const labels = projectLabels(projects)
+  const parsed = aiQuestionsSchema([...labels.keys()], cardIds, max).safeParse(
+    output,
+  )
   if (!parsed.success)
     return {
       ok: false as const,
       reason: parsed.error.issues[0]?.message ?? 'schema mismatch',
     }
-  const names = new Map(projects.map((p) => [p.id, p.name]))
   const questions: QuestionT[] = parsed.data.questions.map((q, i) => {
     const rel = ('related' in q ? q.related : undefined) as AiRelated
     return Question.parse({
@@ -200,9 +228,7 @@ export function checkQuestions(
       question: q.question,
       why_now: q.why_now,
       card_ids: [...new Set(q.card_ids)],
-      ...(rel
-        ? { related: { ...rel, project_name: names.get(rel.project_id) } }
-        : {}),
+      ...(rel ? { related: resolveRelated(rel, labels) } : {}),
       threads: q.threads,
     })
   })
@@ -272,7 +298,7 @@ export async function generateDay({
   log = () => {},
 }: GenerateInput): Promise<DayT> {
   const projects = context?.projects ?? []
-  const schema = toCliSchema(aiCardsSchema(projects.map((p) => p.id)))
+  const schema = toCliSchema(aiCardsSchema([...projectLabels(projects).keys()]))
 
   const cards: CardT[] = []
   let not_generated = 0
@@ -344,11 +370,7 @@ async function writeQuestions(
   const projects = context?.projects ?? []
   const ids = top.map((c) => c.id) as [string, ...string[]]
   const schema = toCliSchema(
-    aiQuestionsSchema(
-      projects.map((p) => p.id),
-      ids,
-      max,
-    ),
+    aiQuestionsSchema([...projectLabels(projects).keys()], ids, max),
   )
   const got = await withRetry(
     `questions (${top.length} cards)`,
