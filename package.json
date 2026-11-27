@@ -12,7 +12,8 @@
     "check": "tsc -p tsconfig.json && prettier --check .",
     "format": "prettier --write .",
     "test": "node --test 'src/**/*.test.ts'",
-    "schemas": "node scripts/gen-schemas.ts"
+    "schemas": "node scripts/gen-schemas.ts",
+    "probe:injection": "node scripts/probe-injection.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
