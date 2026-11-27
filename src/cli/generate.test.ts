@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Ask, ClaudeRequest } from './claude.ts'
 import type { RawDay } from './fetch.ts'
-import { AllBatchesFailed, generateDay } from './generate.ts'
+import { AllBatchesFailed, generateDay, shuffled } from './generate.ts'
 import type { NumberedItem } from './items.ts'
 import type { ContextT } from './schema.ts'
 
@@ -147,10 +147,11 @@ test('a batch missing an item is retried once', async () => {
 })
 
 test('a batch failing twice is skipped and counted as not generated', async () => {
-  // Batch 2 (item 31) always repeats its number.
-  const ask = fakeAsk((req) =>
-    numbersIn(req)[0] === 31 ? { cards: [card(31), card(31)] } : undefined,
-  )
+  // The one-item batch always repeats its number.
+  const ask = fakeAsk((req) => {
+    const ns = numbersIn(req)
+    return ns.length === 1 ? { cards: [card(ns[0]), card(ns[0])] } : undefined
+  })
   const day = await run(31, ask)
   assert.equal(day.cards.length, 30)
   assert.equal(day.not_generated, 1)
@@ -272,4 +273,19 @@ test('an empty day is published without calling Claude', async () => {
   const day = await run(0, ask)
   assert.deepEqual(day.cards, [])
   assert.equal(ask.calls.length, 0)
+})
+
+test('batches mix sources, and the same date always gives the same order', () => {
+  const list = items(60)
+  const a = shuffled(list, '2026-11-26')
+  assert.deepEqual(a, shuffled(list, '2026-11-26'))
+  assert.notDeepEqual(a, shuffled(list, '2026-11-27'))
+  assert.deepEqual(
+    [...a].sort((x, y) => x.n - y.n),
+    list,
+  )
+  assert.notDeepEqual(
+    a.slice(0, 30).map((i) => i.n),
+    list.slice(0, 30).map((i) => i.n),
+  )
 })
