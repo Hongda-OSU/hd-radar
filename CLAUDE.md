@@ -20,16 +20,24 @@ section before implementing; do not invent fields, sources or flows.
 
 ## Commands
 
-| Purpose        | Command                |
-| -------------- | ---------------------- |
-| Install        | `pnpm install`         |
-| Run a command  | `pnpm radar <command>` |
-| Types + format | `pnpm check`           |
-| Format         | `pnpm format`          |
+| Purpose          | Command                              |
+| ---------------- | ------------------------------------ |
+| Install          | `pnpm install`                       |
+| Run a command    | `pnpm radar <command>`               |
+| Fetch only (dev) | `pnpm radar fetch` → `state/raw/`    |
+| All tests        | `pnpm test`                          |
+| One test file    | `node --test src/cli/dedupe.test.ts` |
+| Types + format   | `pnpm check`                         |
+| Format           | `pnpm format`                        |
 
 ## Rules
 
-- Run `pnpm check` before every commit. Do not commit if it fails.
+- Run `pnpm check` and `pnpm test` before every commit. Do not commit if
+  either fails.
+- Tests never hit the network: each source keeps parsing in a pure
+  `parse*` function tested with small inline fixtures; `fetch` only
+  downloads. New sources go in `src/cli/sources/` and in `SOURCES`
+  (PRD §6.1 table order, which decides who wins on duplicate URLs).
 - `data/` is a separate git repo (`hd-radar-data`, private) and `state/` is
   local only; both are gitignored here. Never commit their contents, real
   `context.json` or real daily JSON into this repo, including test fixtures.
