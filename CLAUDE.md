@@ -25,10 +25,13 @@ section before implementing; do not invent fields, sources or flows.
 | Install          | `pnpm install`                       |
 | Run a command    | `pnpm radar <command>`               |
 | Fetch only (dev) | `pnpm radar fetch` → `state/raw/`    |
+| Generate (dev)   | `pnpm radar generate` → `data/days/` |
 | All tests        | `pnpm test`                          |
 | One test file    | `node --test src/cli/dedupe.test.ts` |
 | Types + format   | `pnpm check`                         |
 | Format           | `pnpm format`                        |
+| Regen schemas    | `pnpm schemas`                       |
+| Injection probe  | `pnpm probe:injection` (uses quota)  |
 
 ## Rules
 
@@ -38,6 +41,9 @@ section before implementing; do not invent fields, sources or flows.
   `parse*` function tested with small inline fixtures; `fetch` only
   downloads. New sources go in `src/cli/sources/` and in `SOURCES`
   (PRD §6.1 table order, which decides who wins on duplicate URLs).
+- Schemas live in zod (`src/cli/schema.ts`). `schemas/*.json` is generated
+  by `pnpm schemas`; never hand-edit it (a test fails when it drifts).
+  Generation code takes an injected `Ask`; tests use a fake, never Claude.
 - `data/` is a separate git repo (`hd-radar-data`, private) and `state/` is
   local only; both are gitignored here. Never commit their contents, real
   `context.json` or real daily JSON into this repo, including test fixtures.
