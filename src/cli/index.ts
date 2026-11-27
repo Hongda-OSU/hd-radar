@@ -2,11 +2,17 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { askClaude } from './claude.ts'
 import { loadConfig } from './config.ts'
-import { readContext } from './context.ts'
+import {
+  pullContext,
+  readContext,
+  readInterests,
+  writeContext,
+} from './context.ts'
 import { localDate } from './date.ts'
 import { fetchDay, type RawDay } from './fetch.ts'
 import { writeJsonAtomic } from './fsutil.ts'
 import { generateDay } from './generate.ts'
+import { notionFromKeychain } from './notion.ts'
 import { DAYS_DIR, RAW_DIR } from './paths.ts'
 import { readSeen } from './seen.ts'
 import { SOURCES } from './sources/index.ts'
@@ -47,6 +53,33 @@ async function fetchCommand(): Promise<void> {
   log(`Wrote ${file}`)
 }
 
+async function contextCommand(): Promise<void> {
+  log('Reading project context from Notion (read-only)…')
+  const config = loadConfig()
+  try {
+    const context = await pullContext(
+      notionFromKeychain(),
+      config.notion_project_page_id,
+      readInterests(),
+      new Date(),
+    )
+    writeContext(context)
+    for (const p of context.projects) log(`  ✓ ${p.name}`)
+    log(
+      `${context.projects.length} projects; interests.md ${context.interests ? 'included' : 'missing (empty)'}`,
+    )
+  } catch (e) {
+    const old = readContext()
+    // PRD §5: keep the last snapshot when Notion cannot be read.
+    throw new Error(
+      `${e instanceof Error ? e.message : String(e)}\n` +
+        (old
+          ? `Kept the snapshot from ${old.generated_at}.`
+          : 'No earlier snapshot; runs will have no project context.'),
+    )
+  }
+}
+
 async function generateCommand(): Promise<void> {
   const rawFile = join(RAW_DIR, `${today}.json`)
   if (!existsSync(rawFile))
@@ -85,9 +118,11 @@ try {
     case 'generate':
       await generateCommand()
       break
+    case 'context':
+      await contextCommand()
+      break
     case 'run':
     case 'open':
-    case 'context':
     case 'week':
       throw new Error(`radar ${command}: not implemented yet`)
     case undefined:
