@@ -2,7 +2,7 @@
   "sources": {
     "hackernews": { "enabled": true },
     "showhn": { "enabled": true },
-    "googlenews": { "enabled": true },
+    "googlenews": { "enabled": false },
     "huggingface": { "enabled": true },
     "producthunt": { "enabled": true }
   },
